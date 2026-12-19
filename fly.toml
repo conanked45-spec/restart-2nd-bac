@@ -1,4 +1,4 @@
-app = "restart-2nd-bac-hzl44w"
+app = "restart-2nd-bac"
 primary_region = "fra"
 
 [build]
@@ -30,7 +30,7 @@ primary_region = "fra"
     path = "/api/ping"
 
 # Persistent SQLite volume mounted at /data (create once with:
-#   fly volumes create restart_data --region fra --size 1 -a restart-2nd-bac-hzl44w)
+#   fly volumes create restart_data --region fra --size 1 -a restart-2nd-bac)
 [mounts]
   source = "restart_data"
   destination = "/data"
