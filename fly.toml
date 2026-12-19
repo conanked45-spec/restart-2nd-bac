@@ -1,5 +1,5 @@
 app = "restart-2nd-bac"
-primary_region = "fra"
+primary_region = "iad"
 
 [build]
   dockerfile = "Dockerfile"
@@ -29,8 +29,9 @@ primary_region = "fra"
     timeout = "10s"
     path = "/api/ping"
 
-# Persistent SQLite volume mounted at /data (create once with:
-#   fly volumes create restart_data --region fra --size 1 -a restart-2nd-bac)
+# Persistent SQLite volume mounted at /data (run once with:
+#   fly volumes create restart_data --region iad --size 1 -n 1 -a restart-2nd-bac
+#   fly scale count 1 -a restart-2nd-bac)
 [mounts]
   source = "restart_data"
   destination = "/data"
