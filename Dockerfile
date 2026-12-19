@@ -32,7 +32,7 @@ COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/server.ts ./server.ts
 COPY --from=builder /app/server ./server
 
-RUN mkdir -p /app/data
+RUN mkdir -p /app/data /data
 
 EXPOSE 3000
 

@@ -450,39 +450,78 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
   const handleSubmitEditRequest = async (e: React.FormEvent) => {
     e.preventDefault();
     setReqError("");
-    if (reqName.trim().length < 2 || reqParentName.trim().length < 2) {
-      setReqError("الاسم واسم ولي الأمر مطلوبان (حرفان على الأقل).");
+
+    const trimmedName = reqName.trim();
+    const trimmedParentName = reqParentName.trim();
+    const pk = phoneKey(reqPhone);
+    const gk = phoneKey(reqParentPhone);
+
+    const effectiveName = trimmedName || user.name;
+    const effectivePhone = reqPhone.trim() ? pk : user.phone;
+    const effectiveParentName = trimmedParentName || user.parentName || "";
+    const effectiveParentRelation = reqParentRelation || user.parentRelation || "";
+    const effectiveParentPhone = (reqParentPhone || "").trim() ? gk : user.parentPhone || "";
+
+    const changedName = effectiveName !== user.name;
+    const changedPhone = effectivePhone !== user.phone;
+    const changedParentName = effectiveParentName !== (user.parentName || "");
+    const changedParentRelation = effectiveParentRelation !== (user.parentRelation || "");
+    const changedParentPhone = effectiveParentPhone !== (user.parentPhone || "");
+
+    if (
+      !changedName &&
+      !changedPhone &&
+      !changedParentName &&
+      !changedParentRelation &&
+      !changedParentPhone
+    ) {
+      setReqError("لم تقم بتغيير أي خانة. عدّل خانة واحدة على الأقل أو أكثر.");
       return;
     }
-    if (reqParentRelation !== "father" && reqParentRelation !== "mother") {
+
+    if (changedName && effectiveName.length < 2) {
+      setReqError("اسم الطالب الجديد يجب أن يكون حرفين على الأقل.");
+      return;
+    }
+    if (changedParentName && effectiveParentName.length < 2) {
+      setReqError("اسم ولي الأمر الجديد يجب أن يكون حرفين على الأقل.");
+      return;
+    }
+    if (changedParentRelation && effectiveParentRelation !== "father" && effectiveParentRelation !== "mother") {
       setReqError("اختار صلة القرابة (الأب أو الأم).");
       return;
     }
-    const pk = phoneKey(reqPhone);
-    const gk = phoneKey(reqParentPhone);
-    if (!pk || !gk || pk.length !== 11 || gk.length !== 11 || pk === gk) {
-      setReqError("تأكد من صحة رقم الطالب ورقم ولي الأمر (11 رقمًا ومختلفين).");
+    if (changedPhone && (!pk || pk.length !== 11)) {
+      setReqError("تأكد من صحة رقم واتساب الطالب (11 رقمًا).");
       return;
     }
+    if (changedParentPhone && (!gk || gk.length !== 11)) {
+      setReqError("تأكد من صحة رقم واتساب ولي الأمر (11 رقمًا).");
+      return;
+    }
+    if (effectivePhone && effectiveParentPhone && effectivePhone === effectiveParentPhone) {
+      setReqError("رقم الطالب ورقم ولي الأمر يجب أن يكونا مختلفين.");
+      return;
+    }
+
+    const payload: Record<string, string> = { reason: reqReason.trim() };
+    if (changedName) payload.name = effectiveName;
+    if (changedPhone) payload.phone = effectivePhone;
+    if (changedParentName) payload.parentName = effectiveParentName;
+    if (changedParentRelation) payload.parentRelation = effectiveParentRelation;
+    if (changedParentPhone && effectiveParentPhone) payload.parentPhone = effectiveParentPhone;
 
     setReqBusy(true);
     try {
       const res = await apiPost<{ request?: ProfileEditRequestItem }>(
         "/api/student/profile-edit-request",
-        {
-          name: reqName.trim(),
-          phone: pk,
-          parentName: reqParentName.trim(),
-          parentRelation: reqParentRelation,
-          parentPhone: gk,
-          reason: reqReason.trim(),
-        },
+        payload,
       );
       if (!res.ok) {
         if (res.err === "pending_exists") {
           setReqError("يوجد طلب تعديل قيد المراجعة بالفعل.");
         } else if (res.err === "no_changes") {
-          setReqError("لم تقم بتغيير أي بيانات عن المسجل حاليًا.");
+          setReqError("لم تقم بتغيير أي خانة عن المسجل حاليًا.");
         } else if (res.err === "phone_exists") {
           setReqError("رقم الهاتف الجديد مسجل لطالب آخر.");
         } else {
@@ -621,6 +660,9 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                 className="p-3.5 rounded-[14px] bg-[var(--panel2)] border border-[var(--edge)] space-y-2.5"
               >
                 <b className="block font-kom text-[15px]">طلب تعديل البيانات</b>
+                <p className="text-[12px] text-[var(--mut)] m-0">
+                  يمكنك تعديل خانة واحدة فقط أو أكثر من خانة — اترك باقي الخانات كما هي.
+                </p>
                 <input
                   className="rb-input"
                   maxLength={60}

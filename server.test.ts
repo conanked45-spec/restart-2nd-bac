@@ -452,15 +452,62 @@ test("full authentication, parent identity, profile lock, dual-approval edits, b
   });
   assert.equal(parentLoginUnbanned.data.ok, true);
 
-  // Removing team member revokes their active session immediately
-  const removedMember = await post(
+  // Platform team accounts are permanently preserved and cannot be deleted
+  const blockedRemove = await post(
     "/api/admin/team/remove",
     { id: addedMember.data.member.id },
     adminLogin.cookie,
   );
-  assert.equal(removedMember.data.ok, true);
-  const revokedTeamSession = await post("/api/admin/people", {}, teamLogin.cookie);
-  assert.equal(revokedTeamSession.response.status, 401);
+  assert.equal(blockedRemove.response.status, 403);
+  assert.equal(blockedRemove.data.err, "deletion_disabled");
+  const stillActiveTeamSession = await post("/api/admin/people", {}, teamLogin.cookie);
+  assert.equal(stillActiveTeamSession.response.status, 200);
+
+  // Unbanned student logs back in and submits a single-field profile edit request
+  const studentLoginUnbanned = await post("/api/auth/direct-login", {
+    role: "student",
+    profile: {
+      name: "طالب معدل رسميًا",
+      phone: "01006318766",
+      parentName: "سعاد محمود",
+      parentRelation: "mother",
+      parentPhone: "01006318767",
+    },
+  });
+  assert.equal(studentLoginUnbanned.data.ok, true);
+  const freshStudentCookie = studentLoginUnbanned.cookie!;
+
+  const singleFieldEdit = await post(
+    "/api/student/profile-edit-request",
+    { name: "طالب معدل خانة واحدة" },
+    freshStudentCookie,
+  );
+  assert.equal(singleFieldEdit.response.status, 201);
+  assert.equal(singleFieldEdit.data.request.requestedName, "طالب معدل خانة واحدة");
+  assert.equal(singleFieldEdit.data.request.requestedPhone, "01006318766");
+
+  // Re-opening the backend app on the same SQLite file preserves admin, team, and student sessions
+  const restarted = await createBackendApp({
+    dataFile: path.join(directory, "store.sqlite"),
+    sessionSecret: "test-session-secret",
+    adminPassword: "StrongTestPassword!123",
+  });
+  const restartedServer = await new Promise<import("node:http").Server>((resolve) => {
+    const s = restarted.app.listen(0, "127.0.0.1", () => resolve(s));
+  });
+  try {
+    const rAddr = restartedServer.address() as import("node:net").AddressInfo;
+    const rBase = `http://127.0.0.1:${rAddr.port}`;
+    const rAdmin = await fetch(rBase + "/api/admin/session", { headers: { cookie: adminLogin.cookie! } });
+    assert.equal(rAdmin.status, 200);
+    const rTeam = await fetch(rBase + "/api/admin/session", { headers: { cookie: teamLogin.cookie! } });
+    assert.equal(rTeam.status, 200);
+    const rStudent = await fetch(rBase + "/api/auth/me", { headers: { cookie: freshStudentCookie } });
+    assert.equal(rStudent.status, 200);
+  } finally {
+    await new Promise<void>((resolve) => restartedServer.close(() => resolve()));
+    restarted.close();
+  }
 
   // Unlinked parent login rejected
   const unrelatedLogin = await post("/api/parent/login", {

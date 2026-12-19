@@ -239,8 +239,39 @@ export const StudentPage: React.FC<StudentPageProps> = ({ onNavigate }) => {
           await syncOrders();
           await hydrateSnapshots(activePlan);
         } else {
+          const cached = storage.get<StudentProfile | null>("c15v2_user", null);
+          if (
+            cached &&
+            cached.name?.trim().length >= 2 &&
+            cached.phone &&
+            (cached.parentName || "").trim().length >= 2 &&
+            (cached.parentRelation === "father" || cached.parentRelation === "mother") &&
+            cached.parentPhone
+          ) {
+            try {
+              const synced = await apiPost<{ mode?: string; profile?: StudentProfile }>(
+                "/api/auth/direct-login",
+                { role: "student", profile: cached },
+              );
+              if (!active) return;
+              if (synced.ok && synced.profile) {
+                setVerifiedSession(true);
+                const merged = {
+                  ...synced.profile,
+                  ...(cached.avatar && !synced.profile.avatar ? { avatar: cached.avatar } : {}),
+                };
+                setUser(merged);
+                storage.set("c15v2_user", merged);
+                await syncOrders();
+                await hydrateSnapshots(activePlan);
+                return;
+              }
+            } catch {
+              // Keep cached profile until server reconnects
+            }
+          }
           setVerifiedSession(false);
-          if (!storage.get<StudentProfile | null>("c15v2_user", null)) {
+          if (!cached) {
             setShowOnboarding(true);
           }
         }

@@ -25,7 +25,6 @@ import {
   ShieldCheck,
   Sun,
   Table,
-  Trash2,
   User,
   UserCog,
   UserPlus,
@@ -166,6 +165,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   already_setup: "تم إعداد كلمة مرور مدير النظام مسبقًا.",
   phone_exists: "رقم الهاتف الجديد مسجل لطالب آخر.",
   already_decided: "تم اتخاذ قرار الإدارة على هذا الطلب مسبقًا.",
+  deletion_disabled: "جميع الحسابات والبيانات محفوظة نهائيًا في قاعدة البيانات ولا يمكن حذفها.",
 };
 
 interface AdminPageProps {
@@ -218,7 +218,6 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onAdminSessionChange, onBa
   const [teamPassword, setTeamPassword] = useState("");
   const [showTeamPassword, setShowTeamPassword] = useState(false);
   const [addingTeam, setAddingTeam] = useState(false);
-  const [confirmRemoveId, setConfirmRemoveId] = useState<string | null>(null);
 
   const [supportThreads, setSupportThreads] = useState<SupportThread[]>([]);
   const [supportWorkingHours, setSupportWorkingHours] = useState<SupportWorkingHours>({
@@ -386,7 +385,13 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onAdminSessionChange, onBa
           setIsSystemAdmin(session.role === "system");
           setLoggedUsername(session.username || "");
           setLoggedFullName(session.name || "");
-          await Promise.all([loadOrders("pending"), loadProfileEdits("pending"), loadSupportThreads()]);
+          await Promise.all([
+            loadOrders("pending"),
+            loadProfileEdits("pending"),
+            loadPeople(),
+            loadSupportThreads(),
+            ...(session.role === "system" ? [loadTeam()] : []),
+          ]);
         } else {
           setLoggedIn(false);
           setNeedsSetup(Boolean(session.needsSetup));
@@ -400,7 +405,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onAdminSessionChange, onBa
         setCheckingSession(false);
       }
     })();
-  }, [loadOrders, loadProfileEdits, loadSupportThreads]);
+  }, [loadOrders, loadProfileEdits, loadPeople, loadTeam, loadSupportThreads]);
 
   useEffect(() => {
     if (checkingSession) return;
@@ -487,7 +492,13 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onAdminSessionChange, onBa
       setLoggedUsername(res.username || "");
       setLoggedFullName(res.name || "");
       setLoggedIn(true);
-      await Promise.all([loadOrders("pending"), loadProfileEdits("pending"), loadSupportThreads()]);
+      await Promise.all([
+        loadOrders("pending"),
+        loadProfileEdits("pending"),
+        loadPeople(),
+        loadSupportThreads(),
+        ...(res.role === "system" ? [loadTeam()] : []),
+      ]);
     } catch {
       setLoginError("تعذر الاتصال بالخادم.");
     } finally {
@@ -526,7 +537,13 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onAdminSessionChange, onBa
       setLoggedUsername(res.username || "");
       setLoggedFullName(res.name || "");
       setLoggedIn(true);
-      await Promise.all([loadOrders(orderStatus), loadProfileEdits(editStatusFilter), loadSupportThreads()]);
+      await Promise.all([
+        loadOrders(orderStatus),
+        loadProfileEdits(editStatusFilter),
+        loadPeople(),
+        loadSupportThreads(),
+        ...(res.role === "system" ? [loadTeam()] : []),
+      ]);
     } catch {
       setLoginError("تعذر الاتصال بالخادم.");
     } finally {
@@ -813,22 +830,6 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onAdminSessionChange, onBa
         ["م", "الاسم", "اسم المستخدم", "الصلاحية", "تاريخ الإضافة"],
         rows,
       );
-    } catch {
-      setDashboardError("تعذر الاتصال بالخادم.");
-    }
-  };
-
-  const handleRemoveTeam = async (id: string) => {
-    if (!isSystemAdmin) return;
-    setDashboardError("");
-    try {
-      const res = await apiPost("/api/admin/team/remove", { id });
-      if (!res.ok) {
-        setDashboardError(ERROR_MESSAGES[res.err || ""] || "تعذر حذف العضو.");
-        return;
-      }
-      setConfirmRemoveId(null);
-      await loadTeam();
     } catch {
       setDashboardError("تعذر الاتصال بالخادم.");
     }
@@ -1637,7 +1638,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onAdminSessionChange, onBa
                     <span>Team المنصة</span>
                   </h2>
                   <p className="text-[var(--mut)] text-[13px] mt-1 mb-0">
-                    خاص بمدير النظام فقط. أضف حسابات أعضاء إدارة المنصة بالاسم واسم المستخدم وكلمة المرور مع ربط القائمة بشيت Excel.
+                    خاص بمدير النظام فقط. جميع حسابات أعضاء إدارة المنصة محفوظة نهائيًا في قاعدة البيانات ولا يمكن حذفها.
                   </p>
                 </div>
                 <button
@@ -1761,7 +1762,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onAdminSessionChange, onBa
                           <th className="py-2.5 px-3 font-bold border-l border-[var(--edge)]">اسم المستخدم</th>
                           <th className="py-2.5 px-3 font-bold border-l border-[var(--edge)]">الصلاحية</th>
                           <th className="py-2.5 px-3 font-bold border-l border-[var(--edge)]">تاريخ الإضافة</th>
-                          <th className="py-2.5 px-3 font-bold">إجراء</th>
+                          <th className="py-2.5 px-3 font-bold">حالة الحفظ</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -1786,33 +1787,10 @@ export const AdminPage: React.FC<AdminPageProps> = ({ onAdminSessionChange, onBa
                               {formatDateAr(member.createdAt)}
                             </td>
                             <td className="py-2.5 px-3">
-                              {confirmRemoveId === member.id ? (
-                                <div className="flex gap-1.5 flex-wrap">
-                                  <button
-                                    type="button"
-                                    onClick={() => handleRemoveTeam(member.id)}
-                                    className="rb-btn bg-[#5b252b] text-[#ffd9d9] border-0 text-[12.5px] py-1.5 px-2.5"
-                                  >
-                                    تأكيد الحذف
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => setConfirmRemoveId(null)}
-                                    className="rb-btn rb-btn-gh text-[12.5px] py-1.5 px-2.5"
-                                  >
-                                    إلغاء
-                                  </button>
-                                </div>
-                              ) : (
-                                <button
-                                  type="button"
-                                  onClick={() => setConfirmRemoveId(member.id)}
-                                  className="rb-btn bg-[#5b252b] text-[#ffd9d9] border-0 text-[12.5px] py-1.5 px-2.5"
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                  <span>حذف العضو</span>
-                                </button>
-                              )}
+                              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--panel2)] border border-[var(--line)] text-[var(--ok)] text-[12px] font-bold whitespace-nowrap">
+                                <Lock className="w-3.5 h-3.5" />
+                                <span>محفوظ نهائيًا</span>
+                              </span>
                             </td>
                           </tr>
                         ))}

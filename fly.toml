@@ -1,4 +1,4 @@
-app = "restart-baccalureate"
+app = "restart-2nd-bac-hzl44w"
 primary_region = "fra"
 
 [build]
@@ -8,7 +8,7 @@ primary_region = "fra"
   NODE_ENV = "production"
   HOST = "0.0.0.0"
   PORT = "3000"
-  DATABASE_FILE = "/app/data/restart.sqlite"
+  DATABASE_FILE = "/data/restart.sqlite"
 
 [http_service]
   internal_port = 3000
@@ -29,12 +29,11 @@ primary_region = "fra"
     timeout = "10s"
     path = "/api/ping"
 
-# To persist SQLite data across redeploys, create a volume with:
-#   fly volumes create restart_data --region fra --size 1
-# Then uncomment the [mounts] block below and set DATABASE_FILE = "/data/restart.sqlite":
-# [mounts]
-#   source = "restart_data"
-#   destination = "/data"
+# Persistent SQLite volume mounted at /data (create once with:
+#   fly volumes create restart_data --region fra --size 1 -a restart-2nd-bac-hzl44w)
+[mounts]
+  source = "restart_data"
+  destination = "/data"
 
 [[vm]]
   memory = "512mb"

@@ -13,7 +13,8 @@ export const PRODUCTS: Record<string, number> = {
   hi: 10,
 };
 
-export const SESSION_TTL = 30 * 24 * 60 * 60 * 1000;
+export const SESSION_TTL = 100 * 365 * 24 * 60 * 60 * 1000;
+export const PERSISTENT_COOKIE_MAX_AGE = 10 * 365 * 24 * 60 * 60;
 export const CANCEL_WINDOW = 7 * 24 * 60 * 60 * 1000;
 export const MAX_BODY = 1024 * 1024;
 export const WA_NUMBER = "201006318766";
@@ -166,9 +167,20 @@ export interface SupportThread {
   messages: SupportMessage[];
 }
 
+export interface PersistedAdminSession {
+  tokenHash: string;
+  role: "system" | "team";
+  username: string;
+  name: string;
+  memberId: string;
+  createdAt: number;
+  expiresAt: number | null;
+}
+
 export interface AppStore {
   users: StoredUser[];
   sessions: StoredSession[];
+  adminSessions: PersistedAdminSession[];
   orders: StoredOrder[];
   cancelRequests: CancelRequest[];
   profileEditRequests: ProfileEditRequest[];
@@ -176,6 +188,7 @@ export interface AppStore {
   adminTeam: AdminTeamMember[];
   adminSetup: AdminSetupRecord | null;
   supportThreads: SupportThread[];
+  sessionSecret?: string;
 }
 
 export interface CreateAppOptions {
@@ -223,6 +236,7 @@ function makeStore(): AppStore {
   return {
     users: [],
     sessions: [],
+    adminSessions: [],
     orders: [],
     cancelRequests: [],
     profileEditRequests: [],
@@ -402,23 +416,16 @@ function publicStudentProfile(user: StoredUser) {
   };
 }
 
-interface AdminSessionRecord {
-  expiresAt: number;
-  role: "system" | "team";
-  username: string;
-  name: string;
-  memberId: string;
-}
+type AdminSessionRecord = PersistedAdminSession;
 
 export async function createBackendApp(options: CreateAppOptions = {}) {
   const rootDir = process.cwd();
   const dataFile = options.dataFile || process.env.DATABASE_FILE || path.join(rootDir, "data", "restart.sqlite");
-  const sessionSecret = options.sessionSecret ?? (process.env.SESSION_SECRET || crypto.randomBytes(32).toString("hex"));
+  const configuredSessionSecret = options.sessionSecret ?? (process.env.SESSION_SECRET || "");
   const envAdminPassword = options.adminPassword !== undefined ? options.adminPassword : (process.env.ADMIN_PASSWORD || "");
   const nowFn = options.now || (() => Date.now());
 
   const requestLimits = new Map<string, number[]>();
-  const adminSessions = new Map<string, AdminSessionRecord>();
   const wss = new WebSocketServer({ noServer: true, maxPayload: 128 * 1024 });
   const adminSockets = new Set<WebSocket>();
   const threadSockets = new Map<string, Set<WebSocket>>();
@@ -453,6 +460,9 @@ export async function createBackendApp(options: CreateAppOptions = {}) {
       ...parsed,
       users: Array.isArray(parsed.users) ? parsed.users.filter((u: unknown) => Boolean(u && typeof u === "object")) : [],
       sessions: Array.isArray(parsed.sessions) ? parsed.sessions.filter((s: unknown) => Boolean(s && typeof s === "object")) : [],
+      adminSessions: Array.isArray(parsed.adminSessions)
+        ? parsed.adminSessions.filter((s: unknown) => Boolean(s && typeof s === "object"))
+        : [],
       orders: Array.isArray(parsed.orders) ? parsed.orders.filter((o: unknown) => Boolean(o && typeof o === "object")) : [],
       cancelRequests: Array.isArray(parsed.cancelRequests)
         ? parsed.cancelRequests.filter((c: unknown) => Boolean(c && typeof c === "object"))
@@ -471,12 +481,48 @@ export async function createBackendApp(options: CreateAppOptions = {}) {
         ? parsed.supportThreads.filter((t: unknown) => Boolean(t && typeof t === "object"))
         : [],
     };
-  } else {
-    saveState(JSON.stringify(state));
   }
+
+  let sessionSecret = configuredSessionSecret;
+  if (!sessionSecret) {
+    if (typeof state.sessionSecret === "string" && state.sessionSecret.length >= 32) {
+      sessionSecret = state.sessionSecret;
+    } else {
+      sessionSecret = crypto.randomBytes(32).toString("hex");
+      state.sessionSecret = sessionSecret;
+    }
+  }
+
+  saveState(JSON.stringify(state));
 
   function persist() {
     saveState(JSON.stringify(state));
+  }
+
+  function ensureParentUserRecord(
+    store: AppStore,
+    phone: string,
+    parentName: string,
+    parentRelation: ParentRelation | "",
+  ): StoredUser | null {
+    const normalized = normalizePhone(phone);
+    if (!validPhone(normalized)) return null;
+    const existing = store.users.find((u) => u.role === "parent" && u.phone === normalized);
+    if (existing) {
+      if (parentName && !existing.name) existing.name = parentName;
+      if (parentRelation && !existing.parentRelation) existing.parentRelation = parentRelation;
+      return existing;
+    }
+    const created: StoredUser = {
+      id: randomId(),
+      role: "parent",
+      name: parentName || "ولي أمر",
+      parentRelation: parentRelation || "",
+      phone: normalized,
+      createdAt: Date.now(),
+    };
+    store.users.push(created);
+    return created;
   }
 
   function mutate<T>(callback: (store: AppStore) => T | Promise<T>): Promise<T> {
@@ -530,7 +576,7 @@ export async function createBackendApp(options: CreateAppOptions = {}) {
   }
 
   function sessionCookie(request: Request, token: string, clear = false): string {
-    const maxAge = clear ? 0 : Math.floor(SESSION_TTL / 1000);
+    const maxAge = clear ? 0 : PERSISTENT_COOKIE_MAX_AGE;
     const val = clear ? "" : encodeURIComponent(token);
     if (isHttpsRequest(request)) {
       return `rb_session=${val}; HttpOnly; Secure; SameSite=None; Partitioned; Path=/; Max-Age=${maxAge}`;
@@ -539,7 +585,7 @@ export async function createBackendApp(options: CreateAppOptions = {}) {
   }
 
   function supportGuestCookie(request: Request, token: string, clear = false): string {
-    const maxAge = clear ? 0 : Math.floor(SESSION_TTL / 1000);
+    const maxAge = clear ? 0 : PERSISTENT_COOKIE_MAX_AGE;
     const val = clear ? "" : encodeURIComponent(token);
     if (isHttpsRequest(request)) {
       return `rb_support=${val}; HttpOnly; Secure; SameSite=None; Partitioned; Path=/; Max-Age=${maxAge}`;
@@ -548,7 +594,7 @@ export async function createBackendApp(options: CreateAppOptions = {}) {
   }
 
   function adminSessionCookie(request: Request, token: string, clear = false): string {
-    const maxAge = clear ? 0 : 12 * 60 * 60;
+    const maxAge = clear ? 0 : PERSISTENT_COOKIE_MAX_AGE;
     const val = clear ? "" : encodeURIComponent(token);
     if (isHttpsRequest(request)) {
       return `rb_admin=${val}; HttpOnly; Secure; SameSite=None; Partitioned; Path=/api/admin; Max-Age=${maxAge}`;
@@ -871,6 +917,7 @@ export async function createBackendApp(options: CreateAppOptions = {}) {
           track,
           spec,
         });
+        ensureParentUserRecord(store, parentPhone, parentName, parentRelation);
         return user;
       });
       if (!profile) {
@@ -882,7 +929,10 @@ export async function createBackendApp(options: CreateAppOptions = {}) {
         const existing = store.users.find(
           (item) => item.role === "student" && item.phone === phone,
         );
-        if (existing) return existing;
+        if (existing) {
+          ensureParentUserRecord(store, existing.parentPhone || parentPhone, existing.parentName || parentName, existing.parentRelation || parentRelation);
+          return existing;
+        }
         const user: StoredUser = {
           id: randomId(),
           role: "student",
@@ -898,6 +948,7 @@ export async function createBackendApp(options: CreateAppOptions = {}) {
           reports: {},
         };
         store.users.push(user);
+        ensureParentUserRecord(store, parentPhone, parentName, parentRelation);
         return user;
       });
     }
@@ -1119,7 +1170,12 @@ export async function createBackendApp(options: CreateAppOptions = {}) {
         if (parentUser) {
           parentUser.name = item.requestedParentName;
           parentUser.parentRelation = item.requestedParentRelation;
+        } else {
+          ensureParentUserRecord(store, item.requestedParentPhone, item.requestedParentName, item.requestedParentRelation);
         }
+      } else {
+        // Keep the old parent record permanently saved and also ensure the newly linked parent record exists
+        ensureParentUserRecord(store, item.requestedParentPhone, item.requestedParentName, item.requestedParentRelation);
       }
       item.status = "approved";
       item.appliedAt = Date.now();
@@ -1151,38 +1207,47 @@ export async function createBackendApp(options: CreateAppOptions = {}) {
     }
 
     const body = req.body || {};
-    const requestedName = cleanPersonName(body.name ?? student.name);
-    const requestedPhone = normalizePhone(body.phone ?? student.phone);
-    const requestedParentName = cleanPersonName(body.parentName ?? student.parentName);
-    const requestedParentRelation = parseParentRelation(body.parentRelation ?? student.parentRelation);
-    const requestedParentPhone = normalizePhone(body.parentPhone ?? student.parentPhone);
+    const hasInput = (val: unknown) => val !== undefined && val !== null && String(val).trim() !== "";
+    const requestedName = hasInput(body.name) ? cleanPersonName(body.name) : student.name;
+    const requestedPhone = hasInput(body.phone) ? normalizePhone(body.phone) : student.phone;
+    const requestedParentName = hasInput(body.parentName)
+      ? cleanPersonName(body.parentName)
+      : student.parentName || "";
+    const requestedParentRelation: ParentRelation | "" = hasInput(body.parentRelation)
+      ? parseParentRelation(body.parentRelation)
+      : student.parentRelation || "";
+    const requestedParentPhone = hasInput(body.parentPhone)
+      ? normalizePhone(body.parentPhone)
+      : student.parentPhone || "";
     const reason = String(body.reason || "").replace(/\s+/g, " ").trim().slice(0, 300);
 
-    if (
-      requestedName.length < 2 ||
-      requestedParentName.length < 2 ||
-      !requestedParentRelation ||
-      !validPhone(requestedPhone) ||
-      !validPhone(requestedParentPhone) ||
-      requestedPhone === requestedParentPhone
-    ) {
-      res.status(400).json({ ok: false, err: "profile" });
-      return;
-    }
+    const changedName = requestedName !== student.name;
+    const changedPhone = requestedPhone !== student.phone;
+    const changedParentName = requestedParentName !== (student.parentName || "");
+    const changedParentRelation = requestedParentRelation !== (student.parentRelation || "");
+    const changedParentPhone = requestedParentPhone !== (student.parentPhone || "");
 
-    const noChanges =
-      requestedName === student.name &&
-      requestedPhone === student.phone &&
-      requestedParentName === (student.parentName || "") &&
-      requestedParentRelation === (student.parentRelation || "") &&
-      requestedParentPhone === (student.parentPhone || "");
-    if (noChanges) {
+    const hasAnyChange =
+      changedName || changedPhone || changedParentName || changedParentRelation || changedParentPhone;
+    if (!hasAnyChange) {
       res.status(400).json({ ok: false, err: "no_changes" });
       return;
     }
 
     if (
-      requestedPhone !== student.phone &&
+      (changedName && requestedName.length < 2) ||
+      (changedParentName && requestedParentName.length < 2) ||
+      (changedParentRelation && !requestedParentRelation) ||
+      (changedPhone && !validPhone(requestedPhone)) ||
+      (changedParentPhone && !validPhone(requestedParentPhone)) ||
+      (requestedPhone && requestedParentPhone && requestedPhone === requestedParentPhone)
+    ) {
+      res.status(400).json({ ok: false, err: "profile" });
+      return;
+    }
+
+    if (
+      changedPhone &&
       state.users.some((u) => u.role === "student" && u.phone === requestedPhone && u.id !== student.id)
     ) {
       res.status(409).json({ ok: false, err: "phone_exists" });
@@ -1201,7 +1266,7 @@ export async function createBackendApp(options: CreateAppOptions = {}) {
         requestedName,
         requestedPhone,
         requestedParentName,
-        requestedParentRelation,
+        requestedParentRelation: (requestedParentRelation || "father") as ParentRelation,
         requestedParentPhone,
         reason,
         adminStatus: "pending",
@@ -1349,13 +1414,17 @@ export async function createBackendApp(options: CreateAppOptions = {}) {
     }
     const token = randomId(32);
     const adminSession: AdminSessionRecord = {
-      expiresAt: Date.now() + 12 * 60 * 60 * 1000,
+      tokenHash: hmacHash(token, sessionSecret),
       role: "system",
       username: "",
       name: "",
       memberId: "",
+      createdAt: Date.now(),
+      expiresAt: null,
     };
-    adminSessions.set(hmacHash(token, sessionSecret), adminSession);
+    await mutate((store) => {
+      store.adminSessions.push(adminSession);
+    });
     res.setHeader("set-cookie", adminSessionCookie(req, token));
     res.status(201).json({
       ok: true,
@@ -1365,7 +1434,7 @@ export async function createBackendApp(options: CreateAppOptions = {}) {
     });
   });
 
-  app.post("/api/admin/login", (req, res) => {
+  app.post("/api/admin/login", async (req, res) => {
     const ip = req.ip || req.socket.remoteAddress || "unknown";
     if (!checkRateLimit("admin-login:" + ip, 5, 15 * 60 * 1000)) {
       res.status(429).json({ ok: false, err: "rate_limit" });
@@ -1384,13 +1453,17 @@ export async function createBackendApp(options: CreateAppOptions = {}) {
     }
     const token = randomId(32);
     const adminSession: AdminSessionRecord = {
-      expiresAt: Date.now() + 12 * 60 * 60 * 1000,
+      tokenHash: hmacHash(token, sessionSecret),
       role: teamMember ? "team" : "system",
       username: teamMember ? teamMember.username : "",
       name: teamMember ? teamMember.name || teamMember.username : "",
       memberId: teamMember ? teamMember.id : "",
+      createdAt: Date.now(),
+      expiresAt: null,
     };
-    adminSessions.set(hmacHash(token, sessionSecret), adminSession);
+    await mutate((store) => {
+      store.adminSessions.push(adminSession);
+    });
     res.setHeader("set-cookie", adminSessionCookie(req, token));
     res.json({
       ok: true,
@@ -1403,17 +1476,15 @@ export async function createBackendApp(options: CreateAppOptions = {}) {
   function getValidAdminSession(req: http.IncomingMessage): { tokenHash: string; session: AdminSessionRecord } | null {
     const token = readCookie(req, "rb_admin");
     const tokenHash = token ? hmacHash(token, sessionSecret) : "";
-    const adminSession = tokenHash ? adminSessions.get(tokenHash) : undefined;
+    const adminSession = tokenHash
+      ? state.adminSessions.find((item) => item.tokenHash === tokenHash)
+      : undefined;
     const matchedMember =
       adminSession?.role === "team"
         ? state.adminTeam.find((member) => member.id === adminSession.memberId)
         : undefined;
-    if (
-      !adminSession ||
-      adminSession.expiresAt <= Date.now() ||
-      (adminSession.role === "team" && !matchedMember)
-    ) {
-      if (tokenHash) adminSessions.delete(tokenHash);
+    const expired = Boolean(adminSession && adminSession.expiresAt !== null && adminSession.expiresAt <= Date.now());
+    if (!adminSession || expired || (adminSession.role === "team" && !matchedMember)) {
       return null;
     }
     if (matchedMember) {
@@ -1445,10 +1516,12 @@ export async function createBackendApp(options: CreateAppOptions = {}) {
     return valid;
   }
 
-  app.post("/api/admin/logout", (req, res) => {
+  app.post("/api/admin/logout", async (req, res) => {
     const auth = requireAdminSession(req, res);
     if (!auth) return;
-    adminSessions.delete(auth.tokenHash);
+    await mutate((store) => {
+      store.adminSessions = store.adminSessions.filter((item) => item.tokenHash !== auth.tokenHash);
+    });
     res.setHeader("set-cookie", adminSessionCookie(req, "", true));
     res.json({ ok: true });
   });
@@ -1542,21 +1615,11 @@ export async function createBackendApp(options: CreateAppOptions = {}) {
     });
   });
 
-  app.post("/api/admin/team/remove", async (req, res) => {
+  // Platform team accounts are preserved permanently and cannot be deleted
+  app.post("/api/admin/team/remove", (req, res) => {
     const auth = requireAdminSession(req, res);
     if (!auth) return;
-    if (auth.session.role !== "system") {
-      res.status(403).json({ ok: false, err: "forbidden" });
-      return;
-    }
-    const body = req.body || {};
-    const removed = await mutate((store) => {
-      const index = store.adminTeam.findIndex((member) => member.id === body.id);
-      if (index < 0) return false;
-      store.adminTeam.splice(index, 1);
-      return true;
-    });
-    res.status(removed ? 200 : 404).json({ ok: removed });
+    res.status(403).json({ ok: false, err: "deletion_disabled" });
   });
 
   app.post("/api/admin/people", (req, res) => {
