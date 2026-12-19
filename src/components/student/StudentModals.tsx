@@ -56,7 +56,6 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
   canClose,
   onClose,
   onComplete,
-  onToast,
 }) => {
   const [name, setName] = useState(initialProfile?.name || "");
   const [phone, setPhone] = useState(initialProfile?.phone || "");
@@ -67,24 +66,6 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
   const [parentPhone, setParentPhone] = useState(initialProfile?.parentPhone || "");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [serverOffline, setServerOffline] = useState(false);
-
-  useEffect(() => {
-    let active = true;
-    apiGet("/api/ping")
-      .then((res) => {
-        if (!active) return;
-        if (!res.ok && (res.status === 404 || res.err === "server")) {
-          setServerOffline(true);
-        }
-      })
-      .catch(() => {
-        if (active) setServerOffline(true);
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
 
   const buildProfilePayload = (): StudentProfile => ({
     name: name.trim(),
@@ -99,7 +80,6 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
   const completeDirectLogin = async () => {
     setError("");
     setBusy(true);
-    setServerOffline(false);
     try {
       const profilePayload = buildProfilePayload();
       const res = await apiPost<{ profile?: StudentProfile; reason?: string }>(
@@ -111,8 +91,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
       );
       if (!res.ok || !res.profile) {
         if (res.status === 404 || res.err === "server") {
-          setServerOffline(true);
-          setError("الوضع السحابي غير متاح حاليًا — يمكنك المتابعة محليًا على هذا الجهاز.");
+          setError("تعذر الاتصال بخادم المنصة لحفظ الحساب. تأكد من الاتصال بالإنترنت وحاول مرة أخرى.");
         } else if (res.err === "banned") {
           setError(
             `تم حظر هذا الحساب من المنصة${res.reason ? `: ${String(res.reason)}` : "."}`,
@@ -142,8 +121,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
         true,
       );
     } catch {
-      setServerOffline(true);
-      setError("تعذر الاتصال بخادم المنصة حاليًا — يمكنك المتابعة محليًا.");
+      setError("تعذر الاتصال بخادم المنصة حاليًا. تأكد من الاتصال بالإنترنت وحاول مرة أخرى.");
     } finally {
       setBusy(false);
     }
@@ -175,34 +153,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
       setError("رقم الطالب ورقم ولي الأمر يجب أن يكونا مختلفين.");
       return;
     }
-    if (serverOffline) {
-      await handleContinueFreeLocal();
-      return;
-    }
     await completeDirectLogin();
-  };
-
-  const handleContinueFreeLocal = async () => {
-    const trimmed = name.trim();
-    const trimmedParent = parentName.trim();
-    const pk = phoneKey(phone);
-    const gk = phoneKey(parentPhone);
-    if (
-      trimmed.length < 2 ||
-      trimmedParent.length < 2 ||
-      (parentRelation !== "father" && parentRelation !== "mother") ||
-      !pk ||
-      !gk ||
-      pk.length !== 11 ||
-      gk.length !== 11 ||
-      pk === gk
-    ) {
-      setError("تأكد من استكمال الاسم واسم ولي الأمر وصلة القرابة والأرقام أولًا.");
-      return;
-    }
-    const localProfile = buildProfilePayload();
-    await onComplete(localProfile, false);
-    onToast("تم الحفظ محليًا على هذا الجهاز.");
   };
 
   return (
@@ -336,16 +287,6 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({
             >
               {busy ? "جارٍ التأكيد…" : "تسجيل الدخول وحفظ البيانات ✓"}
             </button>
-
-            {serverOffline && (
-              <button
-                type="button"
-                onClick={handleContinueFreeLocal}
-                className="rb-btn rb-btn-gh w-full mt-2 text-[14px]"
-              >
-                متابعة محليًا على هذا الجهاز
-              </button>
-            )}
         </div>
       </div>
     </div>

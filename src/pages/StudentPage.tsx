@@ -446,7 +446,7 @@ export const StudentPage: React.FC<StudentPageProps> = ({ onNavigate }) => {
       return;
     }
     if (!verifiedSession) {
-      setPayError("يلزم تأكيد رقم الهاتف برمز التحقق أولًا.");
+      setPayError("يلزم تسجيل الدخول وحفظ بيانات الحساب على الخادم أولًا.");
       return;
     }
 
@@ -615,15 +615,6 @@ export const StudentPage: React.FC<StudentPageProps> = ({ onNavigate }) => {
                     <BookOpen className="w-4 h-4 text-[var(--gold)]" />
                     <span>الخطة الأساسية · عربي · إنجليزي · تاريخ</span>
                   </span>
-                  {!verifiedSession && user && (
-                    <button
-                      type="button"
-                      onClick={() => setShowOnboarding(true)}
-                      className="px-2.5 py-1 rounded-full bg-[#f2b63220] text-[var(--wait)] text-[12px] cursor-pointer border border-[#f2b63255]"
-                    >
-                      وضع محلي · اضغط لتفعيل المزامنة
-                    </button>
-                  )}
                 </div>
                 <button
                   type="button"
