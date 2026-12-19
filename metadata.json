@@ -1,0 +1,8 @@
+{
+  "name": "Restart Baccalureate",
+  "description": "منصة Restart Baccalureate التعليمية — خطة المذاكرة اليومية، الامتحانات القصيرة، متابعة ولي الأمر، ولوحة الإدارة.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

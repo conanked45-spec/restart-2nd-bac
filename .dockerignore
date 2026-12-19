@@ -1,0 +1,16 @@
+node_modules/
+dist/
+dev-dist/
+build/
+coverage/
+.git/
+.aistudio/
+data/
+*.sqlite
+*.sqlite-*
+123456789012*
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store

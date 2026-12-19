@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#08182c">
+  <title>Restart Baccalureate</title>
+  <link rel="icon" type="image/svg+xml" href="assets/restart-logo.svg">
+  <link rel="apple-touch-icon" href="assets/restart-logo.svg">
+  <meta name="apple-mobile-web-app-title" content="Restart Baccalureate">
+  <link rel="stylesheet" href="site-nav.css">
+  <script src="site-nav.js" defer></script>
+  <style>
+    :root{color-scheme:dark;--bg:#08182c;--panel:#102844;--panel2:#0c2139;--tx:#f3f8fc;--mut:#a7bfd1;--line:#c8eaff33;--edge:#53b6d4aa;--gold:#f2b632;--ok:#24bfd8;--bad:#ff8f9d;--wait:#f2b632;--shadow:0 10px 22px #0006;--ink:var(--tx);--muted:var(--mut);--paper:var(--bg);--card:var(--panel);--green:var(--gold);--green-dark:var(--ok);--red:var(--bad)}
+    body.lt{color-scheme:light;--bg:#eff7fc;--panel:#fff;--panel2:#e3f0f7;--tx:#102843;--mut:#536b80;--line:#1028432e;--edge:#238fb5;--gold:#e7aa23;--ok:#098ea8;--bad:#d94355;--wait:#a96d04;--shadow:-5px 6px 0 #102843}
+    *{box-sizing:border-box}
+    body{margin:0;background:radial-gradient(ellipse at 50% -14%,#14618b45 0,transparent 44%),var(--bg);color:var(--tx);font:16px/1.7 Hacen,system-ui,sans-serif;min-height:100vh}
+    button,input{font:inherit}
+    .wrap{width:min(980px,calc(100% - 32px));margin:auto;padding:28px 0 64px}
+    header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:26px}
+    .head-actions{display:flex;align-items:center;gap:8px}
+    .brand{display:flex;align-items:center;gap:12px}
+    .mark{width:64px;height:64px;border-radius:18px;background:var(--panel);border:1px solid var(--edge);display:grid;place-items:center;overflow:hidden;box-shadow:var(--shadow)}
+    .mark img{width:100%;height:100%;object-fit:cover;border-radius:inherit}
+    .brand strong{display:block;font-size:18px;line-height:1.35}
+    .brand small{color:var(--mut)}
+    .quiet{color:var(--mut);font-size:14px}
+    .head-actions a{text-decoration:none;display:inline-flex;align-items:center;white-space:nowrap}
+    .panel,.child{background:var(--panel);border:1px solid var(--edge);border-radius:22px;box-shadow:var(--shadow)}
+    .panel{max-width:480px;margin:6vh auto;padding:28px}
+    h1,h2,h3,p{margin-top:0}
+    h1{font-size:25px;line-height:1.4;margin-bottom:8px;color:var(--tx)}
+    h2{font-size:21px;margin-bottom:4px}
+    h3{font-size:17px;margin-bottom:8px}
+    .field{display:grid;gap:6px;margin:16px 0}
+    label{font-size:14px;font-weight:700}
+    input{border:1px solid var(--line);border-radius:13px;padding:13px 14px;background:var(--panel2);color:var(--tx);outline:none;width:100%}
+    input:focus{border-color:var(--edge);box-shadow:0 0 0 3px #53b6d433}
+    input[dir=ltr]{text-align:left}
+    .btn{border:0;border-radius:13px;padding:12px 17px;background:var(--gold);color:#102843;font-weight:700;cursor:pointer;transition:background .15s,transform .15s}
+    .btn:hover{background:#ffd263;transform:translateY(-1px)}
+    .btn:disabled{opacity:.55;cursor:wait;transform:none}
+    .btn.ghost{background:var(--panel2);color:var(--tx);border:1px solid var(--edge)}
+    .wide{width:100%;margin-top:8px}
+    .error{color:var(--bad);font-size:14px;min-height:22px;margin:8px 0 0}
+    .hide{display:none!important}
+    .intro{padding:10px 0 26px}
+    .intro .quiet{margin:0}
+    #children{display:grid;gap:16px}
+    .child{padding:22px}
+    .child-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding-bottom:15px;border-bottom:1px solid var(--line)}
+    .child-head p{margin:3px 0 0;color:var(--muted);font-size:14px}
+    .badge{display:inline-flex;align-items:center;border-radius:999px;background:#f2b63220;border:1px solid #f2b63266;color:var(--gold);padding:4px 11px;font-size:13px;font-weight:700;white-space:nowrap}
+    .sections{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:16px 0}
+    .report{background:var(--panel2);border:1px solid var(--line);border-radius:16px;padding:15px}
+    .report h3{margin:0 0 10px}
+    .metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+    .metric{background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:9px}
+    .metric b{display:block;font-size:20px;line-height:1.25}
+    .metric small{color:var(--mut)}
+    .orders{display:grid;gap:9px}
+    .order{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+    .order b{display:block}
+    .order small{color:var(--mut)}
+    .status{font-size:13px;font-weight:700}
+    .status.approved{color:var(--ok)}
+    .status.pending{color:var(--wait)}
+    .status.rejected{color:var(--red)}
+    .cancel{background:#ff8f9d22;color:var(--bad);border:1px solid #ff8f9d66;padding:8px 12px;font-size:13px;white-space:nowrap}
+    .empty{text-align:center;padding:35px 20px;color:var(--mut)}
+    .foot{font-size:13px;color:var(--mut);margin:14px 0 0}
+    @media(max-width:640px){.wrap{width:min(100% - 22px,980px);padding-top:18px}.panel{padding:22px 18px;margin:4vh auto}.child{padding:17px}.sections{grid-template-columns:1fr}.child-head{display:block}.child-head .badge{margin-top:8px}.order{align-items:flex-start;flex-direction:column}.cancel{width:100%}header{align-items:flex-start}.head-actions{flex-wrap:wrap;justify-content:flex-end}}
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <header>
+      <div class="brand"><div class="mark" aria-hidden="true"><img src="assets/restart-logo.svg" alt=""></div><div><strong>Restart Baccalureate</strong><small>لوحة متابعة ولي الأمر</small></div></div>
+      <div class="head-actions"><a class="btn ghost" href="student.html">واجهة الطلاب ←</a><button id="theme" class="btn ghost" type="button" aria-label="تغيير المظهر">☀️</button><button id="logout" class="btn ghost hide" type="button">تسجيل الخروج</button></div>
+    </header>
+
+    <section id="login" class="panel">
+      <h1>متابعة مستوى ابنك أو ابنتك</h1>
+      <p class="quiet">ادخل باسم ابنك أو بنتك ورقم هاتف ولي الأمر المسجل في حساب الطالب. لن تتمكن من إدارة الاشتراكات من هذه الصفحة.</p>
+      <form id="requestForm">
+        <div class="field"><label for="name">اسم الطالب (الابن أو الابنة)</label><input id="name" name="name" maxlength="60" autocomplete="name" required></div>
+        <div class="field"><label for="phone">رقم واتساب ولي الأمر</label><input id="phone" name="phone" type="tel" inputmode="tel" dir="ltr" autocomplete="tel" placeholder="01xxxxxxxxx" maxlength="20" required></div>
+        <button id="sendCode" class="btn wide" type="submit">دخول لوحة المتابعة</button>
+      </form>
+      <p id="error" class="error" role="status" aria-live="polite"></p>
+      <p class="foot">يظهر التقدم فقط عند تطابق اسم الطالب ورقم ولي الأمر مع بيانات حسابه المسجلة.</p>
+    </section>
+
+    <section id="dashboard" class="hide">
+      <div class="intro"><h1 id="welcome">أهلًا</h1><p class="quiet">تقارير التقدم والاشتراكات المرتبطة برقم هاتفك.</p></div>
+      <div id="children"></div>
+      <p class="foot">طلب إلغاء الاشتراك لا ينفّذ الإلغاء؛ يُرسل طلبًا عبر واتساب فقط، ويتيحه النظام خلال ٧ أيام من تفعيل الاشتراك.</p>
+    </section>
+  </main>
+  <script>
+    const $ = (selector) => document.querySelector(selector);
+    const esc = (value) => String(value == null ? "" : value).replace(/[&<>"']/g, (char) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
+    const labels = {camp:"المعسكر الكامل",ar:"العربي",en:"الإنجليزي",hi:"التاريخ",ph:"الفيزياء",ch:"الكيمياء",pr:"البرمجة"};
+    const statusLabels = {approved:"مفعّل",pending:"قيد المراجعة",rejected:"مرفوض"};
+    let phone = "";
+    let name = "";
+    let lightTheme = false;
+    try { lightTheme = localStorage.getItem("c15v2_theme") === "1"; }
+    catch (error) { console.warn("Theme preference could not be loaded:", error); }
+
+    function setTheme(light) {
+      lightTheme = light;
+      document.body.classList.toggle("lt", lightTheme);
+      $("#theme").textContent = lightTheme ? "🌙" : "☀️";
+      document.querySelector('meta[name="theme-color"]').content = lightTheme ? "#eff7fc" : "#08182c";
+      try { localStorage.setItem("c15v2_theme", lightTheme ? "1" : "0"); }
+      catch (error) { console.warn("Theme preference could not be saved:", error); }
+    }
+
+    setTheme(lightTheme);
+    $("#theme").addEventListener("click", () => setTheme(!lightTheme));
+
+    async function api(url, body) {
+      const response = await fetch(url, {
+        method: body ? "POST" : "GET",
+        headers: body ? {"content-type":"application/json"} : {},
+        credentials: "same-origin",
+        cache: "no-store",
+        body: body ? JSON.stringify(body) : undefined
+      });
+      let data;
+      try { data = await response.json(); } catch { data = {ok:false,err:"server"}; }
+      if (!response.ok && data.ok !== false) data.ok = false;
+      return data;
+    }
+
+    function connectionErrorMessage() {
+      return location.protocol === "file:"
+        ? "افتح المنصة من رابط الخادم، وليس بفتح ملف الصفحة مباشرة. تسجيل الدخول يحتاج اتصالًا بالخادم."
+        : "تعذر الاتصال بخادم المنصة. تأكد من اتصال الإنترنت وأن الخادم يعمل.";
+    }
+
+    function showError(message) { $("#error").textContent = message || ""; }
+    function showLogin() {
+      $("#login").classList.remove("hide");
+      $("#dashboard").classList.add("hide");
+      $("#logout").classList.add("hide");
+    }
+
+    function reportMarkup(plan) {
+      return `<div class="report">
+        <h3>${esc(labels[plan.plan] || plan.plan)}</h3>
+        <div class="metrics">
+          <div class="metric"><b>${Number(plan.completedDays) || 0}</b><small>أيام مكتملة</small></div>
+          <div class="metric"><b>${Number(plan.completedTasks) || 0}</b><small>مهام منجزة</small></div>
+          <div class="metric"><b>${Number(plan.mistakeCount) || 0}</b><small>أخطاء مسجلة</small></div>
+          <div class="metric"><b>${plan.averageScore == null ? "—" : esc(plan.averageScore) + "%"}</b><small>متوسط الامتحانات · ${Number(plan.examCount) || 0}</small></div>
+        </div>
+      </div>`;
+    }
+
+    function canRequest(order) {
+      const activatedAt = Number(order.activatedAt);
+      return order.status === "approved" && activatedAt > 0 &&
+        Date.now() >= activatedAt && Date.now() - activatedAt <= 7 * 24 * 60 * 60 * 1000;
+    }
+
+    function childMarkup(child) {
+      const reports = child.plans && child.plans.length
+        ? child.plans.map(reportMarkup).join("")
+        : '<div class="report"><h3>التقارير</h3><p class="quiet">لم تتم مزامنة تقدم الطالب بعد.</p></div>';
+      const orders = child.orders && child.orders.length
+        ? `<div class="orders">${child.orders.map((order) => {
+          const label = labels[order.product] || order.product;
+          const status = statusLabels[order.status] || "غير معروف";
+          const button = canRequest(order)
+            ? `<button class="btn cancel" data-child="${esc(child.id)}" data-order="${esc(order.id)}">طلب الإلغاء عبر واتساب</button>`
+            : "";
+          return `<div class="order"><div><b>${esc(label)}</b><small>رقم الطلب: ${esc(order.id)} · ${order.activatedAt ? "تاريخ التفعيل: " + esc(new Date(order.activatedAt).toLocaleDateString("ar-EG")) : "تاريخ الطلب: " + esc(new Date(order.created).toLocaleDateString("ar-EG"))}</small><div class="status ${esc(order.status)}">${esc(status)}</div></div>${button}</div>`;
+        }).join("")}</div>`
+        : '<p class="quiet">لا توجد اشتراكات.</p>';
+      return `<article class="child">
+        <div class="child-head"><div><h2>${esc(child.name)}</h2><p>رقم الطالب: <span dir="ltr">${esc(child.phone)}</span></p></div><span class="badge">متابعة فقط</span></div>
+        <div class="sections">${reports}<section class="report"><h3>الاشتراكات</h3>${orders}</section></div>
+      </article>`;
+    }
+
+    async function loadDashboard() {
+      const data = await api("/api/parent/dashboard");
+      if (!data.ok) { showLogin(); return false; }
+      $("#login").classList.add("hide");
+      $("#dashboard").classList.remove("hide");
+      $("#logout").classList.remove("hide");
+      $("#welcome").textContent = `أهلًا ${data.parent && data.parent.name ? data.parent.name : ""}`;
+      $("#children").innerHTML = data.children && data.children.length
+        ? data.children.map(childMarkup).join("")
+        : '<div class="child empty"><h2>لا يوجد طالب مرتبط بهذا الرقم حتى الآن</h2><p>تأكد أن هذا الرقم هو نفسه المسجل كرقم ولي الأمر في حساب الطالب.</p></div>';
+      return true;
+    }
+
+    $("#requestForm").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      phone = $("#phone").value.trim();
+      name = $("#name").value.trim();
+      showError("");
+      $("#sendCode").disabled = true;
+      try {
+        const data = await api("/api/parent/login", {phone, childName:name});
+        if (!data.ok) {
+          throw new Error(data.err === "not_linked"
+            ? "اسم الطالب ورقم ولي الأمر لا يطابقان الحساب المسجل. راجع البيانات وحاول مرة أخرى."
+            : data.err === "login"
+              ? "أدخل اسم الطالب ورقمًا مصريًا صحيحًا مكوّنًا من 11 رقمًا."
+              : "تعذر تسجيل الدخول. حاول مرة أخرى.");
+        }
+        if (!await loadDashboard()) throw new Error("تعذر تحميل لوحة المتابعة، حاول تسجيل الدخول مرة أخرى.");
+      } catch (error) { showError(error instanceof TypeError ? connectionErrorMessage() : error.message); }
+      finally { $("#sendCode").disabled = false; }
+    });
+
+    $("#logout").addEventListener("click", async () => {
+      try {
+        await api("/api/auth/logout", {});
+        showLogin();
+        $("#requestForm").classList.remove("hide");
+      } catch (error) {
+        console.error("Parent logout failed:", error);
+        showError("تعذر تسجيل الخروج من الخادم. أعد المحاولة.");
+      }
+    });
+
+    $("#children").addEventListener("click", async (event) => {
+      const button = event.target.closest("[data-order]");
+      if (!button) return;
+      button.disabled = true;
+      try {
+        const result = await api("/api/parent/cancel-request", {
+          childId:button.dataset.child,
+          orderId:button.dataset.order
+        });
+        if (!result.ok || !result.whatsapp) throw new Error("انتهت مهلة الطلب أو تعذر التحقق منه. تواصل مع الدعم للمساعدة.");
+        location.href = result.whatsapp;
+      } catch (error) {
+        showError(error.message);
+        button.disabled = false;
+      }
+    });
+
+    loadDashboard().catch((error) => {
+      console.error("Parent dashboard load failed:", error);
+      showLogin();
+      showError("تعذر الاتصال بالخادم. حاول تحديث الصفحة.");
+    });
+  </script>
+</body>
+</html>

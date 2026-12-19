@@ -1,0 +1,10 @@
+body{padding-bottom:calc(86px + env(safe-area-inset-bottom))}
+.site-bottom-nav{position:fixed;inset:auto 0 0;z-index:90;padding:9px 16px calc(9px + env(safe-area-inset-bottom));background:var(--panel,#102844);border-top:1px solid var(--edge,#53b6d4aa);box-shadow:0 -8px 24px #0004;backdrop-filter:blur(16px)}
+.site-bottom-nav__inner{width:min(960px,100%);margin:auto;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.site-bottom-nav a{min-height:54px;display:flex;align-items:center;justify-content:center;gap:9px;padding:7px 12px;border:1px solid transparent;border-radius:14px;color:var(--mut,#a7bfd1);font:600 14px/1.3 Hacen,system-ui,sans-serif;text-decoration:none;transition:background .16s,border-color .16s,color .16s}
+.site-bottom-nav a:hover{background:var(--panel2,#0c2139);color:var(--tx,#f3f8fc)}
+.site-bottom-nav a[aria-current=page]{background:color-mix(in srgb,var(--gold,#f2b632) 12%,transparent);border-color:color-mix(in srgb,var(--gold,#f2b632) 45%,transparent);color:var(--gold,#f2b632)}
+.site-bottom-nav__icon{width:30px;height:30px;flex:0 0 30px;border-radius:10px;display:grid;place-items:center;background:var(--panel2,#0c2139);font-size:17px}
+.site-bottom-nav__icon img{width:100%;height:100%;object-fit:cover;border-radius:inherit}
+.site-bottom-nav a[aria-current=page] .site-bottom-nav__icon{background:var(--gold,#f2b632);color:var(--bg,#08182c)}
+@media(max-width:520px){body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}.site-bottom-nav{padding-left:8px;padding-right:8px}.site-bottom-nav__inner{gap:4px}.site-bottom-nav a{min-height:52px;flex-direction:column;gap:2px;padding:5px 2px;font-size:11px}.site-bottom-nav__icon{width:25px;height:25px;flex-basis:25px;border-radius:8px;font-size:15px}}

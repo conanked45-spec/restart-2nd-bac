@@ -1,0 +1,16 @@
+{
+  "name": "restart-baccalaureate",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Restart Baccalureate website and parent dashboard server",
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "better-sqlite3": "^11.10.0"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  }
+}

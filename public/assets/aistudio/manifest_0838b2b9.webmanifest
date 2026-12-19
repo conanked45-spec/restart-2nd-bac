@@ -1,0 +1,16 @@
+{
+  "name": "Restart Baccalureate",
+  "short_name": "Restart",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#08182c",
+  "theme_color": "#08182c",
+  "icons": [
+    {
+      "src": "/assets/restart-logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
